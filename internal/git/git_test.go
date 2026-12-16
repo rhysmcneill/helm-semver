@@ -249,3 +249,67 @@ func TestPush_LocalBareRemote(t *testing.T) {
 		t.Fatalf("Push() error = %v", err)
 	}
 }
+
+func TestLatestTag_OrdersByVersionNotTagText(t *testing.T) {
+	tests := []struct {
+		name string
+		tags []string
+		want string
+	}{
+		{
+			name: "patch reaching two digits",
+			tags: []string{"myapp-v0.9.0", "myapp-v0.10.0"},
+			want: "myapp-v0.10.0",
+		},
+		{
+			name: "minor reaching two digits",
+			tags: []string{"myapp-v1.9.0", "myapp-v1.10.0"},
+			want: "myapp-v1.10.0",
+		},
+		{
+			name: "major reaching two digits",
+			tags: []string{"myapp-v9.0.0", "myapp-v10.0.0"},
+			want: "myapp-v10.0.0",
+		},
+		{
+			name: "tag order in the repository does not decide it",
+			tags: []string{"myapp-v0.10.0", "myapp-v0.9.0"},
+			want: "myapp-v0.10.0",
+		},
+		{
+			name: "a prerelease sorts below its release",
+			tags: []string{"myapp-v1.0.0-rc.1", "myapp-v1.0.0"},
+			want: "myapp-v1.0.0",
+		},
+		{
+			name: "a tag that is not a version is ignored",
+			tags: []string{"myapp-vnext", "myapp-v0.2.0"},
+			want: "myapp-v0.2.0",
+		},
+		{
+			name: "another chart's tags are ignored",
+			tags: []string{"other-v9.9.9", "myapp-v0.2.0"},
+			want: "myapp-v0.2.0",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			c, dir := initTestRepo(t)
+			for _, tag := range tt.tags {
+				addCommit(t, c, dir, "charts/myapp/Chart.yaml", "fix: "+tag)
+				if err := c.Tag(tag); err != nil {
+					t.Fatalf("Tag(%q) error = %v", tag, err)
+				}
+			}
+
+			got, err := c.LatestTag("myapp")
+			if err != nil {
+				t.Fatalf("LatestTag() error = %v", err)
+			}
+			if got != tt.want {
+				t.Errorf("LatestTag() = %q, want %q", got, tt.want)
+			}
+		})
+	}
+}
