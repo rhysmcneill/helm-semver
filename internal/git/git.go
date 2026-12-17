@@ -5,11 +5,11 @@ package git
 import (
 	"fmt"
 	"regexp"
-	"sort"
 	"strconv"
 	"strings"
 	"time"
 
+	"github.com/Masterminds/semver/v3"
 	gogit "github.com/go-git/go-git/v5"
 	"github.com/go-git/go-git/v5/config"
 	"github.com/go-git/go-git/v5/plumbing"
@@ -62,7 +62,7 @@ func Open(path string) (*Client, error) {
 	return &Client{repo: repo}, nil
 }
 
-// LatestTag returns the most recent tag matching the pattern "<chart>-v*",
+// LatestTag returns the highest release tag matching the pattern "<chart>-v*",
 // or an empty string if none exists.
 func (c *Client) LatestTag(chart string) (string, error) {
 	tags, err := c.repo.Tags()
@@ -71,11 +71,25 @@ func (c *Client) LatestTag(chart string) (string, error) {
 	}
 
 	prefix := chart + "-v"
-	var matches []string
+	var (
+		bestName string
+		bestVer  *semver.Version
+	)
 	err = tags.ForEach(func(ref *plumbing.Reference) error {
 		name := ref.Name().Short()
-		if strings.HasPrefix(name, prefix) {
-			matches = append(matches, name)
+		if !strings.HasPrefix(name, prefix) {
+			return nil
+		}
+		// Compare the versions, not the tag strings: "0.10.0" sorts before
+		// "0.9.0" as text, so a lexicographic sort picks the older release as
+		// the latest once any component reaches two digits.
+		v, err := semver.NewVersion(strings.TrimPrefix(name, prefix))
+		if err != nil {
+			// A tag that is not a semver version cannot be a release.
+			return nil
+		}
+		if bestVer == nil || v.GreaterThan(bestVer) || (v.Equal(bestVer) && name > bestName) {
+			bestName, bestVer = name, v
 		}
 		return nil
 	})
@@ -83,14 +97,7 @@ func (c *Client) LatestTag(chart string) (string, error) {
 		return "", fmt.Errorf("iterating tags: %w", err)
 	}
 
-	if len(matches) == 0 {
-		return "", nil
-	}
-
-	// Sort lexicographically descending — good enough for semver tags that
-	// follow the <chart>-vMAJOR.MINOR.PATCH format.
-	sort.Sort(sort.Reverse(sort.StringSlice(matches)))
-	return matches[0], nil
+	return bestName, nil
 }
 
 // CommitsSince returns commits that touched pathFilter since the given tag.
