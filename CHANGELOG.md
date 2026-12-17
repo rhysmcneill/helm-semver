@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.2.2](https://github.com/rhysmcneill/helm-semver/compare/v1.2.1...v1.2.2) (2026-12-17)
+
+
+### Bug Fixes
+
+* **git:** pick the latest release tag by version, not tag text ([#89](https://github.com/rhysmcneill/helm-semver/issues/89)) ([4a7c698](https://github.com/rhysmcneill/helm-semver/commit/4a7c6986f88d3b8d9be77164521f2723e1212c6a))
+
 ## [1.2.1](https://github.com/rhysmcneill/helm-semver/compare/v1.2.0...v1.2.1) (2026-11-26)
 
 
