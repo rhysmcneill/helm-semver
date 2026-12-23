@@ -50,7 +50,7 @@ func (p *OCIPublisher) Push(chartDir, version string) error {
 	var clientOpts []helmregistry.ClientOption
 	if p.Username != "" && p.Password != "" {
 		clientOpts = append(clientOpts,
-			helmregistry.ClientOptBasicAuth(p.Username, p.Password),
+			helmregistry.ClientOptBasicAuthAllHosts(p.Username, p.Password),
 		)
 	}
 	if p.PlainHTTP {
